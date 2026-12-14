@@ -1,7 +1,19 @@
-"""Repository path helpers."""
+"""Where Chronicle keeps its working folders.
+
+By default everything lives in the repository checkout:
+
+    inputs/   your recordings and session.yaml files (private, gitignored)
+    outputs/  transcripts Chronicle writes (private, gitignored)
+    models/   downloaded speech models (gitignored)
+
+Set ``CHRONICLE_HOME`` to keep those three folders somewhere else, and
+``CHRONICLE_MODELS_DIR`` to point at a models folder you already have.
+Paths are resolved on every call so tests and scripts can change them.
+"""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 
@@ -10,60 +22,65 @@ def find_repo_root() -> Path:
     for parent in current.parents:
         if (parent / "pyproject.toml").exists() and (parent / "AGENTS.md").exists():
             return parent
-    return current.parents[2]
+    return Path.cwd()
 
 
 REPO_ROOT = find_repo_root()
-INPUTS_ROOT = REPO_ROOT / "inputs"
-GLOBAL_INPUTS_ROOT = INPUTS_ROOT / "global"
-SESSION_INPUTS_ROOT = INPUTS_ROOT / "sessions"
-OUTPUTS_ROOT = REPO_ROOT / "outputs"
-MODELS_ROOT = REPO_ROOT / "models"
-DOCS_ROOT = REPO_ROOT / "docs"
-AGENT_CONTEXT_ROOT = REPO_ROOT / "agent-context"
-DEFAULT_PARTICIPANTS_FILE = GLOBAL_INPUTS_ROOT / "participants.yaml"
-DEFAULT_STAGE1_CACHE_DIR = REPO_ROOT / ".cache" / "huggingface" / "hub"
-DEFAULT_PARAKEET_MODEL_DIR = MODELS_ROOT / "parakeet-ctc-0.6b"
+
+
+def data_root() -> Path:
+    override = os.environ.get("CHRONICLE_HOME")
+    return Path(override).expanduser().resolve() if override else REPO_ROOT
+
+
+def inputs_root() -> Path:
+    return data_root() / "inputs"
+
+
+def outputs_root() -> Path:
+    return data_root() / "outputs"
+
+
+def models_root() -> Path:
+    override = os.environ.get("CHRONICLE_MODELS_DIR")
+    return Path(override).expanduser().resolve() if override else data_root() / "models"
+
+
+def participants_file() -> Path:
+    return inputs_root() / "global" / "participants.yaml"
 
 
 def input_session_dir(session_id: str) -> Path:
-    return SESSION_INPUTS_ROOT / session_id
-
-
-def input_audio_dir(session_id: str) -> Path:
-    return input_session_dir(session_id) / "audio"
+    return inputs_root() / "sessions" / session_id
 
 
 def session_manifest_path(session_id: str) -> Path:
     return input_session_dir(session_id) / "session.yaml"
 
 
-def session_context_path(session_id: str) -> Path:
-    return input_session_dir(session_id) / "context.md"
-
-
 def output_session_dir(session_id: str) -> Path:
-    return OUTPUTS_ROOT / session_id
+    return outputs_root() / session_id
 
 
-def ensure_output_dirs(session_id: str) -> dict[str, Path]:
-    root = output_session_dir(session_id)
-    directories = {
-        "root": root,
-        "runs": root / "runs",
-        "stage1": root / "stage1",
-        "stage2": root / "stage2",
-        "stage2_spike": root / "stage2-spike",
-        "stage3": root / "stage3",
-        "stage4": root / "stage4",
-    }
-    for path in directories.values():
-        path.mkdir(parents=True, exist_ok=True)
-    return directories
+def transcript_dir(session_id: str) -> Path:
+    return output_session_dir(session_id) / "transcript"
 
 
-def repo_relative(path: Path) -> str:
+def transcript_json_path(session_id: str) -> Path:
+    return transcript_dir(session_id) / "transcript.json"
+
+
+def transcript_md_path(session_id: str) -> Path:
+    return transcript_dir(session_id) / "transcript.md"
+
+
+def runs_dir(session_id: str) -> Path:
+    return output_session_dir(session_id) / "runs"
+
+
+def display_path(path: Path) -> str:
+    """Show a path relative to the data root when possible, for readable messages."""
     try:
-        return path.resolve().relative_to(REPO_ROOT).as_posix()
+        return path.resolve().relative_to(data_root()).as_posix()
     except ValueError:
         return path.resolve().as_posix()

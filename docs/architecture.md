@@ -1,80 +1,54 @@
-# Chronicle Architecture
+# Architecture
 
-Status: current implementation
+Chronicle turns family interview recordings into transcripts with the right person on each
+line, and (in a later phase) topic summaries that cite back to exact passages.
 
-Chronicle is a local-first, multi-stage, filesystem-based pipeline for turning interview audio into reviewable source material.
+## Principles
 
-## Core rules
+- **Local and private.** Everything runs on the user's computer. No accounts, tokens or cloud
+  services; the only network use is the one-time model download from GitHub.
+- **Files are the contract.** Steps talk to each other only through files on disk
+  (`inputs/` -> `outputs/`). Nothing is passed in memory between commands.
+- **Deterministic.** Same audio, settings and model versions give the same transcript.
+- **Citable.** Every transcript passage has a stable id and time range in its source file.
 
-- Inputs live under `inputs/`.
-- Derived artifacts live under `outputs/<session_id>/`.
-- Each stage only depends on its own inputs plus earlier stage outputs.
-- Processing stays local by default.
-- Stage outputs are deterministic file contracts rather than in-memory handoffs.
+## Phases
 
-## Current pipeline
+1. **Transcription with speaker labels** (this release): `chronicle transcribe`.
+2. **Topic summaries with citations** (next): read `transcript.json`, group passages by topic,
+   cite them as `<session_id>#S0042`.
 
-1. Stage 1 transcription
-2. Stage 2 anonymous diarization
-3. Stage 3 speaker identification
-4. Stage 4 organization scaffold
-
-## Repository layout
+## Transcription pipeline
 
 ```text
-inputs/
-  global/
-    participants.yaml
-  sessions/
-    <session_id>/
-      audio/
-      session.yaml
-      context.md
-outputs/
-  <session_id>/
-    stage1/
-    stage2/
-    stage3/
-    stage4/
-    runs/
-models/
-  parakeet-ctc-0.6b/
-docs/
-  architecture.md
-  cli.md
-  artifacts.md
-  stage-1/
-    transcription.md
-    cloud-requirements.yaml
-    cloud-research.md
-    cloud-runbook.md
-  stage-2/
-    stage2-diarization.md
-  stage-3/
-    stage3-identification.md
-  stage-4/
-    stage4-organization.md
+audio files ──ffmpeg──> 16 kHz mono, laid end to end on one session timeline
+   │
+   ├─ pyannote segmentation 3.0 ─┐
+   ├─ TitaNet small embeddings ──┴─> who spoke when (sherpa-onnx speaker diarization,
+   │                                  clustered to the known speaker count)
+   ├─ merge same-speaker pieces < 1 s apart; split turns at file boundaries
+   ├─ split turns longer than 60 s at the quietest moment
+   └─ NVIDIA Parakeet TDT 0.6B v2 (int8) on each piece ─> text
+                                                        │
+                    outputs/<session_id>/transcript/transcript.json + transcript.md
 ```
 
-`inputs/`, `outputs/`, and `models/` are private working directories and are not committed.
+All three models run through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) on the CPU.
+See `docs/tool-choice.md` for how this setup was chosen.
 
-## Current stage summary
+## Code layout
 
-- Stage 1 transcribes audio through the default cloud orchestration path that provisions a Parakeet worker.
-- Stage 2 writes anonymous diarization artifacts with the local SpeechBrain-backed production path.
-- Stage 3 reconciles Stage 1 and Stage 2, then maps anonymous speakers to canonical participants with `llm`, `manual`, or `align-only` modes.
-- Stage 4 is scaffold-only today.
-
-## Doc map
-
-- `docs/cli.md`
-- `docs/artifacts.md`
-- `docs/stage-1/transcription.md`
-- `docs/stage-2/stage2-diarization.md`
-- `docs/stage-3/stage3-identification.md`
-- `docs/stage-4/stage4-organization.md`
-
-## Known limitations
-
-- Stage 3 `llm` mode depends on local Ollama and can be slow on constrained CPU-only systems.
-- Stage 4 is present in the CLI but not yet implemented as a production organizer.
+```text
+src/chronicle/
+  cli.py                  Typer commands: init, new, validate, transcribe, speakers
+  paths.py                inputs/, outputs/, models/ locations (CHRONICLE_HOME, CHRONICLE_MODELS_DIR)
+  session.py              session.yaml parsing and validation
+  audio.py                ffmpeg decoding (system ffmpeg or the bundled imageio-ffmpeg)
+  models.py               model list, pinned checksums, download and safe extraction
+  transcribe/
+    segmenting.py         pure turn merging, labelling, splitting and file mapping (no models)
+    engines.py            sherpa-onnx diarizer and recognizer behind two small interfaces
+    pipeline.py           one session end to end; writes the artifacts
+    artifacts.py          transcript.json shape, Markdown rendering, speaker renaming
+tests/                    run without models; tests/test_with_models.py runs only when models exist
+```

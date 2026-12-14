@@ -1,145 +1,62 @@
 # Chronicle
 
-Chronicle is a local-first, multi-stage agentic audio-processing workflow for turning interview recordings into reviewable source material through a CLI.
+Chronicle turns recorded family interviews into transcripts with the right person on every
+line. It runs entirely on your own computer: free, offline after setup, no account or API key,
+and your recordings never leave the machine.
 
-Current implemented stages:
-- Stage 1 transcription
-- Stage 2 diarization
-- Stage 3 speaker identification
-- Stage 4 organization scaffold
+Each passage gets a stable id and timestamp (`grandma-2026-12-20#S0042`), so the next phase,
+topic summaries, can cite back to the exact words.
 
-## Repository shape
-
-```text
-inputs/
-  global/
-    participants.yaml
-  sessions/
-    <session_id>/
-      audio/
-      session.yaml
-      context.md
-outputs/
-  <session_id>/
-    stage1/
-    stage2/
-    stage3/
-    stage4/
-    runs/
-src/chronicle/
-docs/
-models/
-examples/
+```markdown
+**Grandma** [00:12:04] `S0142`
+We moved to Memphis the summer I turned nine.
 ```
 
-`inputs/` and `outputs/` are intentionally gitignored because they can contain private source material.
-`models/` is also gitignored by default because Chronicle can manage local model files there.
-Sanitized scaffolds for a public setup live under `examples/inputs/`.
+## Quick start
 
-## Quick Start
-
-From a fresh clone:
+macOS or Linux (Windows steps are in [docs/setup.md](docs/setup.md)):
 
 ```bash
-./bin/bootstrap
+curl -LsSf https://astral.sh/uv/install.sh | sh   # once
+./bin/bootstrap                                    # install + download models (about 530 MB)
+
+uv run chronicle new grandma-2026-12-20 --audio ~/Downloads/grandma.m4a --participants "Grandma,Wyatt"
+uv run chronicle transcribe grandma-2026-12-20
+uv run chronicle speakers grandma-2026-12-20 --rename "Speaker 1=Wyatt" --rename "Speaker 2=Grandma"
 ```
 
-If you want a stable `chronicle` command without sourcing `.envrc`, use:
+The transcript lands in `outputs/grandma-2026-12-20/transcript/` as `transcript.md` (to read)
+and `transcript.json` (for later steps). A one-hour interview takes about 8 minutes on a 4-core
+laptop CPU. See [examples/sample-output/](examples/sample-output/) for a real result.
 
-```bash
-./bin/bootstrap --install-link
-```
+## How it works
 
-If you prefer the manual setup path:
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) runs three free models on the CPU:
+pyannote segmentation and NVIDIA TitaNet work out who spoke when, and NVIDIA Parakeet
+transcribes each turn. On a 41-minute, 8-person test recording it put 97% of words on the right
+speaker when told how many people were talking. Details in [docs/tool-choice.md](docs/tool-choice.md).
+
+## Docs
+
+- [docs/setup.md](docs/setup.md): install on macOS, Windows or Linux, and recording tips
+- [docs/cli.md](docs/cli.md): every command and option
+- [docs/artifacts.md](docs/artifacts.md): `session.yaml` and `transcript.json` fields
+- [docs/architecture.md](docs/architecture.md): pipeline and code layout
+
+## Privacy
+
+`inputs/`, `outputs/` and `models/` are gitignored. Keep them elsewhere with `CHRONICLE_HOME`.
+Only public-safe scaffolding lives in `examples/`.
+
+## Development
 
 ```bash
 uv sync
-source .envrc
-chronicle init
+uv run pytest            # runs without the models
+CHRONICLE_MODELS_DIR=models CHRONICLE_TEST_AUDIO=some_two_person_clip.wav uv run pytest -m models
 ```
 
-## Main Workflow
+## License
 
-Create a local `inputs/` tree from the templates under `examples/inputs/`, then run:
-
-```bash
-chronicle init
-chronicle validate <session_id>
-chronicle transcribe <session_id>
-chronicle diarize <session_id>
-chronicle identify <session_id>
-chronicle organize <session_id>
-chronicle run <session_id>
-```
-
-## Commands
-
-Initialize the local model/runtime:
-
-```bash
-chronicle init
-```
-
-Validate a session bundle:
-
-```bash
-chronicle validate <session_id>
-```
-
-Run Stage 1 transcription:
-
-```bash
-chronicle transcribe <session_id>
-```
-
-Prepare Stage 2:
-
-```bash
-chronicle diarize <session_id>
-```
-
-Benchmark Stage 2 backends:
-
-```bash
-chronicle benchmark-stage2 <session_id> --backend pyannote
-chronicle benchmark-stage2 <session_id> --backend speechbrain
-```
-
-Run Stage 3:
-
-```bash
-chronicle identify <session_id>
-```
-
-By default, Stage 3 uses local Ollama with `qwen3:8b` to map anonymous diarized speakers to canonical session participants. Run `chronicle init` or `ollama pull qwen3:8b` before using default `llm` mode. Transcript excerpts, evidence summaries, session context, and participant metadata stay on this machine. For anonymous alignment only, use:
-
-```bash
-chronicle identify <session_id> --mode align-only
-```
-
-Prepare Stage 4:
-
-```bash
-chronicle organize <session_id>
-```
-
-Show current session status:
-
-```bash
-chronicle run <session_id>
-```
-
-## Notes
-
-- Raw audio is expected under `inputs/sessions/<session_id>/audio/`.
-- Session-specific metadata lives beside it in `session.yaml` and `context.md`.
-- Canonical people metadata lives in `inputs/global/participants.yaml`.
-- Public users should start from the sanitized scaffolds under `examples/inputs/` and create their own local `inputs/` tree from those templates.
-- Stage 1 writes one session-level transcript artifact per session, even when the session contains multiple audio files.
-- `chronicle transcribe` runs the default cloud Stage 1 transcription path.
-- `chronicle diarize` now uses the local SpeechBrain-based anonymous diarization path by default.
-- `benchmark-stage2` remains available for backend comparison against pyannote.
-- Stage 3 reconciles Stage 1 transcript output with Stage 2 anonymous diarization and supports `llm`, `manual`, and `align-only` modes.
-- Detailed implementation walkthroughs live under `docs/`.
-- Stage documentation is organized under `docs/stage-1/`, `docs/stage-2/`, `docs/stage-3/`, and `docs/stage-4/`.
-- Stage 1 orchestration defaults live in `src/chronicle/stage1/orchestration.py`, verified operator guidance lives in [`docs/stage-1/cloud-runbook.md`](docs/stage-1/cloud-runbook.md), and GCP helper wrappers live under `scripts/stage1/gcp/`. Planning helpers are exposed as `chronicle transcribe-plan` and `chronicle transcribe-command`.
+MIT for Chronicle's code. Models: pyannote segmentation 3.0 (MIT), NVIDIA TitaNet small and
+Parakeet TDT 0.6B v2 (CC-BY-4.0).

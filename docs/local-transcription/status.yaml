@@ -1,0 +1,15 @@
+# $work scratch artifact: delete this folder before merging.
+artifact: status
+feature: local-transcription
+stage: verification
+branching:
+  branch_name: claude/local-transcription-y9xrcu
+summary:
+  current_focus: Draft PR open for Wyatt's review.
+  last_completed: 32 unit/CLI tests pass without models; model test passes with real models.
+  current_blocker: ""
+open_questions:
+  - Keep the session-folder flow, or also add a one-shot `chronicle transcribe-file <audio>`?
+  - Not verified on a real Mac or Windows machine yet.
+pr:
+  status: draft

@@ -1,57 +1,32 @@
 # CLI
 
-Status: current implementation
+Every command works on one session (one interview) under `inputs/sessions/<session_id>/`.
+Run them with `uv run chronicle ...` from the repository, or plain `chronicle ...` inside the
+activated environment.
 
-Chronicle is a filesystem-based CLI. Each command reads session inputs from `inputs/` and writes derived artifacts under `outputs/<session_id>/`.
+| Command | What it does |
+|---|---|
+| `chronicle init` | Download the three speech models into `models/` (once, about 530 MB). Checks each download against a pinned SHA-256. `--force` downloads again. |
+| `chronicle new <session_id> --audio FILE [--audio FILE2] [--participants "A,B"] [--title T] [--date YYYY-MM-DD] [--move]` | Create the session folder, copy (or `--move`) the audio into it and write a starter `session.yaml`. |
+| `chronicle validate <session_id> [--json]` | Check `session.yaml` and that the audio files exist. Errors stop transcription; warnings do not. |
+| `chronicle transcribe <session_id>` | Find who spoke when and transcribe each turn. Writes `outputs/<session_id>/transcript/transcript.json` and `.md`, plus a run record in `outputs/<session_id>/runs/`. |
+| `chronicle speakers <session_id>` | List the speakers found, with talk time and their first words, to tell who is who. |
+| `chronicle speakers <session_id> --rename "Speaker 1=Grandma" [--rename ...]` | Rename speakers in the transcript without transcribing again. A current name also works as the key. |
+| `chronicle version` | Print the version. |
 
-## Command surface
+## `transcribe` options
 
-- `chronicle init`
-- `chronicle validate <session_id>`
-- `chronicle transcribe <session_id>`
-- `chronicle diarize <session_id>`
-- `chronicle identify <session_id>`
-- `chronicle organize <session_id>`
-- `chronicle run <session_id>`
-- `chronicle benchmark-stage1 <session_id>`
-- `chronicle benchmark-stage1-concurrency <session_id>`
-- `chronicle transcribe-plan <session_id> --project-id ... --instance-name ... --local-session-dir ...`
-- `chronicle transcribe-command <step> <session_id> --project-id ... --instance-name ... --local-session-dir ...`
-- `chronicle benchmark-stage2 <session_id>`
-- `chronicle benchmark-stage3 <session_id>`
-- `chronicle models fetch parakeet`
+| Option | Default | Meaning |
+|---|---|---|
+| `--speakers N` | from `session.yaml` | How many people talk. Overrides `speakers:` and the number of `participants:`. |
+| `--names "A,B"` | from `speaker_names:` | Names in the order people first speak. Renaming afterwards with `chronicle speakers` is usually easier. |
+| `--threshold X` | 0.7 | How readily voices are grouped, used only when the speaker count is unknown. Higher means fewer speakers. The engine's own default (0.5) split each person in two during testing. |
+| `--threads N` | CPU cores minus one | CPU threads. |
+| `--max-segment-seconds S` | 60 | Longer turns are split at the quietest moment in the last 15 seconds, so each citation stays short. |
+| `--force` | off | Replace an existing transcript. Renames made with `chronicle speakers` are lost. |
+| `--models-dir PATH` | `models/` | Where the models are. |
 
-## What each command does
+## Environment variables
 
-- `init` prepares local runtime dependencies. It can fetch Chronicle-managed Parakeet model files, validate or pull the default Stage 3 Ollama model, and install a stable `chronicle` symlink.
-- `validate` checks a session manifest, its inputs, and the canonical participant list.
-- `transcribe` orchestrates the default cloud Stage 1 transcription path and writes `stage1/raw_transcript.json` plus `stage1/raw_transcript.md`.
-- `diarize` runs Stage 2 anonymous diarization and writes `stage2/diarization.json` plus `stage2/diarization.md`.
-- `identify` runs Stage 3 speaker identification or alignment and writes either `identified_conversation.*` or `aligned_transcript.*` depending on mode.
-- `organize` currently only validates the session and prepares the Stage 4 output directory. It is scaffold-only.
-- `run` validates the session and prints pipeline status for all stages.
-- `benchmark-stage1` and `benchmark-stage1-concurrency` compare Stage 1 Parakeet settings.
-- `transcribe-plan` renders a Stage 1 GCP command plan from Python-side Chronicle config instead of relying only on shell templates.
-- `transcribe-command` renders one shell-safe Stage 1 orchestration command for a named step such as `vm_create`, `bootstrap`, or `run_stage1`.
-- `benchmark-stage2` compares Stage 2 diarization backends.
-- `benchmark-stage3` compares Stage 3 automatic identification backends against an explicit truth speaker map and writes JSON and Markdown reports under `outputs/<session_id>/runs/`.
-- `models fetch parakeet` downloads the Chronicle-managed local Parakeet model directory.
-
-## Current defaults and constraints
-
-- Stage 1 uses the cloud orchestration path in production.
-- Stage 2 uses the local SpeechBrain-backed diarization path in production.
-- Stage 3 automatic identification still defaults to the local `ollama_decomposed` backend in `--mode llm`, with `qwen3:8b` as the default Ollama model where Ollama is used.
-- `manual` and `align-only` modes do not use automatic backends.
-- Stage 3 benchmark output is recommendation-only and does not switch the production default backend.
-- Commands operate on one session at a time and keep all sensitive processing local by default.
-
-## Important options
-
-- `transcribe` accepts cloud orchestration inputs such as project id, instance name, zone, machine type, worker user, and CPU-only/GPU-enabled mode.
-- `transcribe-plan` and `transcribe-command` accept cloud orchestration inputs such as project, instance, zone, machine type, local session path, and CPU-only/GPU-enabled mode.
-- `diarize` accepts speaker-count constraints, device selection, and the separate Stage 2 Python runtime path.
-- `identify` accepts `--mode llm|manual|align-only`, `--backend`, `--model`, `--speaker-map`, and `--participants-file`.
-- `identify --backend` supports `ollama_decomposed`, `speechbrain_refmatch`, and `speechbrain_hybrid` when automatic Stage 3 assignment is requested.
-- `benchmark-stage3` requires `--truth-file` and accepts `--backends`, `--model`, `--cpu-note`, and `--participants-file`.
-- `init` accepts model-management flags for Parakeet and Stage 3 Ollama setup.
+- `CHRONICLE_HOME`: folder holding `inputs/`, `outputs/` and `models/` (default: the repository).
+- `CHRONICLE_MODELS_DIR`: models folder, if different.
