@@ -26,6 +26,7 @@ DEFAULT_MAX_SEGMENT_SEC = 60.0
 TURN_MERGE_GAP_SEC = 1.0
 
 Progress = Callable[[float, float], None]
+Stage = Callable[[str], None]
 
 
 def default_threads() -> int:
@@ -61,9 +62,12 @@ def build_segments(
     names: Sequence[str] = (),
     max_segment_sec: float = DEFAULT_MAX_SEGMENT_SEC,
     progress: Optional[Progress] = None,
+    on_transcribing: Optional[Callable[[], None]] = None,
 ) -> tuple[list[tuple[str, str]], list[dict[str, Any]]]:
     """Diarize, then transcribe each speaker turn in short pieces. Returns (labels, segments)."""
     turns = split_at_file_boundaries(merge_turns(diarizer.diarize(audio), TURN_MERGE_GAP_SEC), sources)
+    if on_transcribing:
+        on_transcribing()
     label_map = speaker_labels(turns, names)
     total = sum(turn.end - turn.start for turn in turns) or 1.0
     done = 0.0
@@ -128,6 +132,7 @@ def transcribe_session(
     diarizer: Optional[Diarizer] = None,
     recognizer: Optional[Recognizer] = None,
     progress: Optional[Progress] = None,
+    on_stage: Optional[Stage] = None,
 ) -> TranscribeResult:
     json_path = paths.transcript_json_path(manifest.session_id)
     md_path = paths.transcript_md_path(manifest.session_id)
@@ -145,14 +150,19 @@ def transcribe_session(
 
     started = datetime.now(timezone.utc)
     clock = time.monotonic()
+    stage = on_stage or (lambda _name: None)
+    stage("Reading audio")
     audio, sources = load_session_audio(manifest)
+    stage("Loading models")
     diarizer = diarizer or SherpaDiarizer(
         models_dir, num_speakers=speakers, threshold=options.threshold, threads=options.threads
     )
     recognizer = recognizer or SherpaRecognizer(models_dir, threads=options.threads)
+    stage("Finding who speaks when")
     labels, segments = build_segments(
         audio, sources, diarizer, recognizer,
         names=names, max_segment_sec=options.max_segment_sec, progress=progress,
+        on_transcribing=lambda: stage("Transcribing"),
     )
     settings = {
         "speakers": speakers,

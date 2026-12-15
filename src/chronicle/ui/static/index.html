@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronicle</title>
+<style>
+  :root { --bg:#f7f5f1; --panel:#fff; --text:#222; --muted:#6b665e; --line:#e3ded5; --accent:#2f5d8a; --accent-soft:#e7eef6; --bad:#a33a2a; --good:#2f7a4a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1c1b19; --panel:#262522; --text:#ece8e1; --muted:#a39d93; --line:#3a3833; --accent:#7fb0e0; --accent-soft:#2a3440; --bad:#e08070; --good:#7fcf99; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 22px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:14px; background:var(--panel); }
+  header h1 { font-size:19px; margin:0; font-weight:600; }
+  header .where { color:var(--muted); font-size:13px; margin-left:auto; }
+  .layout { display:grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 55px); }
+  aside { border-right:1px solid var(--line); padding:16px; background:var(--panel); }
+  main { padding:22px 28px; max-width: 1000px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:7px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#10161d; } }
+  button:disabled { opacity:.5; cursor:default; }
+  button.link { border:none; background:none; color:var(--accent); padding:0; }
+  input[type=text], input[type=date], select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  .banner { background:var(--accent-soft); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:18px; }
+  .banner.bad { border-color:var(--bad); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
+  .list { list-style:none; margin:12px 0 0; padding:0; }
+  .list li { padding:8px 10px; border-radius:7px; cursor:pointer; margin-bottom:3px; }
+  .list li:hover { background:var(--accent-soft); }
+  .list li.active { background:var(--accent-soft); font-weight:600; }
+  .list .meta { font-weight:400; font-size:12px; color:var(--muted); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:18px; }
+  .card h2 { font-size:16px; margin:0 0 10px; }
+  .browser { border:1px solid var(--line); border-radius:8px; max-height:340px; overflow:auto; }
+  .browser .row { display:flex; align-items:center; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line); }
+  .browser .row:last-child { border-bottom:none; }
+  .browser .folder { cursor:pointer; color:var(--accent); }
+  .pathbar { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .pathbar input { flex:1; min-width:240px; }
+  .form-grid { display:grid; grid-template-columns: 170px 1fr; gap:10px 14px; align-items:center; margin-top:14px; }
+  .speaker { display:grid; grid-template-columns: 40px 200px 1fr; gap:12px; align-items:start; padding:10px 0; border-bottom:1px solid var(--line); }
+  .speaker:last-child { border-bottom:none; }
+  .play { width:34px; height:34px; border-radius:50%; padding:0; font-size:13px; }
+  .sample { font-style:italic; color:var(--muted); font-size:14px; }
+  .seg { display:grid; grid-template-columns: 78px 150px 1fr; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); align-items:start; }
+  .seg .time { font-variant-numeric: tabular-nums; }
+  .seg .id { font-size:11px; color:var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .seg select { width:100%; font-size:13px; padding:3px 5px; }
+  .seg.playing { background:var(--accent-soft); }
+  .error { color:var(--bad); }
+  .ok { color:var(--good); }
+  .row-actions { display:flex; gap:10px; margin-top:12px; align-items:center; flex-wrap:wrap; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chronicle</h1>
+  <span class="muted small">Everything stays on this computer.</span>
+  <span class="where" id="where"></span>
+</header>
+<div class="layout">
+  <aside>
+    <button class="primary" id="newBtn" style="width:100%">New interview</button>
+    <ul class="list" id="sessionList"></ul>
+  </aside>
+  <main id="main"></main>
+</div>
+<audio id="player" preload="none"></audio>
+
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const state = { status: null, sessions: [], view: { kind: "home" }, browse: null, selected: new Set(), timer: null, detail: null };
+const $ = (sel) => document.querySelector(sel);
+
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function hms(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+function talk(sec) {
+  const m = Math.round((sec || 0) / 60);
+  return m >= 1 ? m + " min" : Math.round(sec || 0) + " sec";
+}
+async function api(path, body) {
+  const options = { headers: { "X-Chronicle-Token": token } };
+  if (body !== undefined) {
+    options.method = "POST";
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch("/api" + path, options);
+  const data = await response.json().catch(() => ({ error: "Chronicle did not answer." }));
+  if (!response.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+// ---------- models + list ----------
+async function refreshStatus() {
+  state.status = await api("/status");
+  $("#where").textContent = "Data folder: " + state.status.data_dir;
+}
+async function refreshSessions() {
+  state.sessions = await api("/sessions");
+  const list = $("#sessionList");
+  if (!state.sessions.length) {
+    list.innerHTML = '<li class="muted small" style="cursor:default">No interviews yet.</li>';
+    return;
+  }
+  list.innerHTML = state.sessions.map((s) => {
+    const label = { new: "Not transcribed", working: "Working…", error: "Stopped", done: (s.speaker_names || []).join(", ") }[s.status];
+    const active = state.view.kind === "session" && state.view.id === s.id ? "active" : "";
+    return `<li class="${active}" data-id="${esc(s.id)}">${esc(s.title)}<div class="meta">${esc(s.interview_date || "")} ${esc(label)}</div></li>`;
+  }).join("");
+  list.querySelectorAll("li[data-id]").forEach((li) => li.onclick = () => openSession(li.dataset.id));
+}
+function modelsBanner() {
+  const st = state.status;
+  if (!st || st.models_ready) return "";
+  const job = st.models_job;
+  if (job && (job.state === "queued" || job.state === "running")) {
+    return `<div class="banner"><b>Downloading the speech models.</b> <span class="muted">${esc(job.stage)}</span>
+      <div class="bar"><div style="width:${Math.round(job.progress * 100)}%"></div></div></div>`;
+  }
+  const failed = job && job.state === "error" ? `<p class="error small">The last download stopped: ${esc(job.error)}</p>` : "";
+  return `<div class="banner ${failed ? "bad" : ""}"><b>Chronicle needs its speech models first.</b>
+    It's a one-time download of about ${st.download_mb} MB. After that, nothing leaves this computer.
+    ${failed}<div class="row-actions"><button class="primary" id="dlBtn">Download models</button></div></div>`;
+}
+function wireBanner() {
+  const btn = $("#dlBtn");
+  if (btn) btn.onclick = async () => { btn.disabled = true; await api("/models/download", {}); await refreshStatus(); render(); poll(); };
+}
+
+// ---------- views ----------
+function render() {
+  if (state.view.kind === "new") return renderNew();
+  if (state.view.kind === "session") return renderSession();
+  renderHome();
+}
+function renderHome() {
+  $("#main").innerHTML = modelsBanner() + `<div class="card"><h2>Welcome</h2>
+    <p>Pick <b>New interview</b>, point Chronicle at a recording or a folder of recordings, and it will write a transcript with each person's lines marked.</p>
+    <p class="muted small">Then you can listen to each voice and give it a name. Transcripts are saved in the data folder shown at the top.</p></div>`;
+  wireBanner();
+}
+
+async function loadBrowse(path) {
+  try {
+    state.browse = await api("/browse" + (path ? "?path=" + encodeURIComponent(path) : ""));
+    state.browseError = null;
+  } catch (err) { state.browseError = err.message; }
+  renderNew();
+}
+function captureDraft() {
+  if (!$("#title")) return;
+  state.draftTitle = $("#title").value; state.draftDate = $("#date").value;
+  state.draftPeople = $("#people").value ? Number($("#people").value) : null;
+  state.draftOne = $("#oneConv") ? $("#oneConv").checked : false;
+}
+function renderNew() {
+  const b = state.browse;
+  const selected = [...state.selected];
+  const rows = !b ? '<div class="row muted">Loading…</div>' : (b.entries.length ? b.entries.map((e) => e.kind === "folder"
+      ? `<div class="row folder" data-path="${esc(e.path)}">📁 ${esc(e.name)}</div>`
+      : `<label class="row"><input type="checkbox" data-file="${esc(e.path)}" ${state.selected.has(e.path) ? "checked" : ""}> 🎙️ ${esc(e.name)} <span class="muted small">${e.size_mb} MB</span></label>`
+    ).join("") : '<div class="row muted">No folders or recordings here.</div>');
+  const audioHere = b ? b.entries.filter((e) => e.kind === "audio") : [];
+  const multi = selected.length > 1;
+  $("#main").innerHTML = modelsBanner() + `
+  <div class="card"><h2>1. Pick recordings</h2>
+    <div class="pathbar">
+      <button id="upBtn" ${b && b.parent ? "" : "disabled"}>Up</button>
+      <button id="homeBtn">Home</button>
+      <input type="text" id="pathInput" value="${esc(b ? b.path : "")}" placeholder="Paste a folder or file path">
+      <button id="goBtn">Go</button>
+    </div>
+    ${state.browseError ? `<p class="error small">${esc(state.browseError)}</p>` : ""}
+    <div class="browser">${rows}</div>
+    <div class="row-actions">
+      ${audioHere.length ? `<button id="allBtn">Select all ${audioHere.length} recordings here</button>` : ""}
+      <span class="muted small">${selected.length ? selected.length + " selected" : "Nothing selected yet"}</span>
+      ${selected.length ? '<button class="link small" id="clearBtn">Clear</button>' : ""}
+    </div>
+  </div>
+  <div class="card"><h2>2. About the conversation</h2>
+    <div class="form-grid">
+      <label for="title">Title</label><input type="text" id="title" placeholder="${multi ? "Leave blank to use each file's name" : "For example: Grandma Rose, childhood"}" value="${esc(state.draftTitle || "")}">
+      <label for="date">Date recorded</label><input type="date" id="date" value="${esc(state.draftDate || "")}">
+      <label for="people">People talking</label>
+      <select id="people">${[1,2,3,4,5,6,7,8].map((n) => `<option value="${n}" ${n === (state.draftPeople ?? 2) ? "selected" : ""}>${n}</option>`).join("")}<option value="" ${state.draftPeople === null ? "selected" : ""}>Not sure</option></select>
+      ${multi ? `<span></span><label><input type="checkbox" id="oneConv" ${state.draftOne ? "checked" : ""}> These files are parts of one conversation</label>` : ""}
+    </div>
+    <p class="muted small">Giving the number of people helps Chronicle tell voices apart. Recordings stay where they are; nothing is copied or uploaded.</p>
+    <div class="row-actions"><button class="primary" id="startBtn" ${selected.length && state.status && state.status.models_ready ? "" : "disabled"}>Transcribe</button>
+      ${state.status && !state.status.models_ready ? '<span class="muted small">Download the models above first.</span>' : ""}
+      <span class="error small" id="newError"></span></div>
+  </div>`;
+  wireBanner();
+  const keepDraft = captureDraft;
+  document.querySelectorAll(".folder").forEach((el) => el.onclick = () => { keepDraft(); loadBrowse(el.dataset.path); });
+  document.querySelectorAll("[data-file]").forEach((el) => el.onchange = () => {
+    keepDraft(); el.checked ? state.selected.add(el.dataset.file) : state.selected.delete(el.dataset.file); renderNew();
+  });
+  $("#upBtn").onclick = () => { keepDraft(); loadBrowse(b.parent); };
+  $("#homeBtn").onclick = () => { keepDraft(); loadBrowse(b ? b.home : null); };
+  $("#goBtn").onclick = () => { keepDraft(); loadBrowse($("#pathInput").value.trim()); };
+  $("#pathInput").onkeydown = (e) => { if (e.key === "Enter") $("#goBtn").click(); };
+  if ($("#allBtn")) $("#allBtn").onclick = () => { keepDraft(); audioHere.forEach((e) => state.selected.add(e.path)); renderNew(); };
+  if ($("#clearBtn")) $("#clearBtn").onclick = () => { keepDraft(); state.selected.clear(); renderNew(); };
+  $("#startBtn").onclick = async () => {
+    keepDraft();
+    $("#startBtn").disabled = true;
+    try {
+      const result = await api("/sessions", {
+        files: [...state.selected], title: state.draftTitle, date: state.draftDate,
+        speakers: state.draftPeople, one_conversation: state.draftOne,
+      });
+      state.selected.clear(); state.draftTitle = ""; state.draftOne = false;
+      await refreshSessions();
+      openSession(result.created[0]);
+    } catch (err) { $("#newError").textContent = err.message; $("#startBtn").disabled = false; }
+  };
+}
+
+async function openSession(id) {
+  state.view = { kind: "session", id };
+  state.detail = null;
+  $("#main").innerHTML = '<p class="muted">Loading…</p>';
+  await loadDetail();
+  refreshSessions();
+}
+async function loadDetail() {
+  try { state.detail = await api("/sessions/" + encodeURIComponent(state.view.id)); }
+  catch (err) { $("#main").innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  renderSession();
+  if (state.detail.status === "working") poll();
+}
+function renderSession() {
+  const d = state.detail;
+  if (!d) return;
+  let body = "";
+  const head = `<div class="card"><h2>${esc(d.title)}</h2>
+    <div class="muted small">${esc(d.interview_date || "No date")} · ${d.audio_files.length} recording${d.audio_files.length === 1 ? "" : "s"}${d.duration_sec ? " · " + hms(d.duration_sec) : ""}</div>
+    ${d.errors.length ? `<p class="error small">${d.errors.map(esc).join("<br>")}</p>` : ""}`;
+  if (d.status === "working") {
+    const job = d.job;
+    body = head + `<p><b>${esc(job.stage)}</b> <span class="muted small">This can take a while for long recordings. You can leave this page open or come back later.</span></p>
+      <div class="bar"><div style="width:${Math.round((job.progress || 0) * 100)}%"></div></div></div>`;
+  } else if (d.status === "error" || d.status === "new") {
+    const msg = d.status === "error" ? `<p class="error">It stopped: ${esc(d.job.error)}</p>` : "<p>Not transcribed yet.</p>";
+    body = head + msg + `<div class="row-actions"><button class="primary" id="runBtn" ${state.status && state.status.models_ready ? "" : "disabled"}>${d.status === "error" ? "Try again" : "Transcribe"}</button></div></div>`;
+  } else {
+    body = head + `<div class="row-actions"><button id="rerunBtn">Transcribe again</button>
+      <span class="muted small">Saved as <code>${esc(d.transcript_md)}</code></span></div></div>` + speakersCard(d.transcript) + transcriptCard(d.transcript);
+  }
+  $("#main").innerHTML = modelsBanner() + body;
+  wireBanner();
+  if ($("#runBtn")) $("#runBtn").onclick = () => rerun();
+  if ($("#rerunBtn")) $("#rerunBtn").onclick = () => {
+    if (confirm("Transcribe again? Names you gave and passages you moved will be replaced.")) rerun();
+  };
+  if (d.status === "done") wireTranscript(d.transcript);
+}
+async function rerun() {
+  try { await api("/sessions/" + encodeURIComponent(state.view.id) + "/transcribe", {}); }
+  catch (err) { alert(err.message); return; }
+  await loadDetail(); refreshSessions();
+}
+
+function longestPassage(transcript, label) {
+  const mine = transcript.segments.filter((s) => s.speaker_label === label);
+  return mine.sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+}
+function speakersCard(t) {
+  const rows = t.speakers.map((sp) => {
+    const sample = longestPassage(t, sp.label);
+    return `<div class="speaker">
+      <button class="play" data-play-speaker="${esc(sp.label)}" title="Play a sample" ${sample ? "" : "disabled"}>▶</button>
+      <div><input type="text" data-name="${esc(sp.label)}" value="${esc(sp.name)}" style="width:100%">
+        <div class="muted small">${esc(sp.label)} · ${sp.segments} passages · ${talk(sp.talk_sec)}</div></div>
+      <div class="sample">${sample ? "“" + esc(sample.text.slice(0, 220)) + (sample.text.length > 220 ? "…" : "") + "”" : "No passages yet."}</div>
+    </div>`;
+  }).join("");
+  return `<div class="card"><h2>Who is speaking?</h2>
+    <p class="muted small">Press ▶ to hear each voice, then type who it is. If two people got mixed together, add a speaker and move their passages below.</p>
+    ${rows}
+    <div class="row-actions"><button class="primary" id="saveNames">Save names</button><button id="addSpeaker">Add a speaker</button><span class="small" id="nameMsg"></span></div></div>`;
+}
+function transcriptCard(t) {
+  const options = t.speakers.map((sp) => `<option value="${esc(sp.label)}">${esc(sp.name)}</option>`).join("");
+  const rows = t.segments.map((s) => `<div class="seg" id="seg-${esc(s.id)}">
+      <div><button class="link time" data-play-seg="${esc(s.id)}">${hms(s.start)}</button><div class="id">${esc(s.id)}</div></div>
+      <select data-seg="${esc(s.id)}">${options.replace(`value="${esc(s.speaker_label)}"`, `value="${esc(s.speaker_label)}" selected`)}</select>
+      <div>${esc(s.text)}</div></div>`).join("");
+  return `<div class="card"><h2>Transcript</h2><p class="muted small">Click a time to listen from there. Change the name next to a passage to move it to someone else.</p>${rows}</div>`;
+}
+function wireTranscript(t) {
+  const id = state.view.id;
+  document.querySelectorAll("[data-play-speaker]").forEach((btn) => btn.onclick = () => {
+    const seg = longestPassage(t, btn.dataset.playSpeaker);
+    if (seg) playSegment(t, seg, 15, btn);
+  });
+  document.querySelectorAll("[data-play-seg]").forEach((btn) => btn.onclick = () => {
+    const seg = t.segments.find((s) => s.id === btn.dataset.playSeg);
+    playSegment(t, seg, null, btn);
+  });
+  document.querySelectorAll("[data-seg]").forEach((sel) => sel.onchange = async () => {
+    try { state.detail.transcript = await api(`/sessions/${encodeURIComponent(id)}/segments/${encodeURIComponent(sel.dataset.seg)}/speaker`, { label: sel.value }); }
+    catch (err) { alert(err.message); }
+    renderSession();
+  });
+  const names = () => Object.fromEntries([...document.querySelectorAll("[data-name]")].map((i) => [i.dataset.name, i.value]));
+  $("#saveNames").onclick = async () => {
+    try {
+      state.detail.transcript = await api(`/sessions/${encodeURIComponent(id)}/speakers`, { names: names() });
+      renderSession(); refreshSessions();
+      $("#nameMsg").innerHTML = '<span class="ok">Saved.</span>';
+    } catch (err) { $("#nameMsg").innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  };
+  $("#addSpeaker").onclick = async () => {
+    const name = prompt("Name for the new speaker (you can change it later):", "");
+    if (name === null) return;
+    try { state.detail.transcript = await api(`/sessions/${encodeURIComponent(id)}/speakers`, { names: names(), add: name || " " }); }
+    catch (err) { alert(err.message); }
+    renderSession();
+  };
+}
+
+// ---------- audio ----------
+let stopAt = null, playingButton = null;
+function playSegment(t, seg, maxSeconds, button) {
+  const player = $("#player");
+  if (playingButton === button && !player.paused) { player.pause(); return; }
+  const index = Math.max(0, t.source_audio.findIndex((a) => a.path === seg.source_audio));
+  const src = `/media/${encodeURIComponent(state.view.id)}/${index}?token=${encodeURIComponent(token)}`;
+  const start = seg.source_start;
+  stopAt = maxSeconds ? Math.min(seg.source_end, start + maxSeconds) : seg.source_end;
+  document.querySelectorAll(".seg.playing").forEach((el) => el.classList.remove("playing"));
+  const row = document.getElementById("seg-" + seg.id);
+  if (row && !maxSeconds) row.classList.add("playing");
+  if (playingButton && playingButton.classList.contains("play")) playingButton.textContent = "▶";
+  playingButton = button;
+  if (button.classList.contains("play")) button.textContent = "❚❚";
+  const go = () => { player.currentTime = start; player.play().catch(() => {}); };
+  if (!player.src.endsWith(src)) { player.src = src; player.addEventListener("loadedmetadata", go, { once: true }); player.load(); }
+  else go();
+}
+$("#player").addEventListener("timeupdate", () => {
+  const player = $("#player");
+  if (stopAt !== null && player.currentTime >= stopAt) player.pause();
+});
+$("#player").addEventListener("pause", () => {
+  if (playingButton && playingButton.classList.contains("play")) playingButton.textContent = "▶";
+  document.querySelectorAll(".seg.playing").forEach((el) => el.classList.remove("playing"));
+});
+
+// ---------- polling ----------
+function poll() {
+  clearTimeout(state.timer);
+  state.timer = setTimeout(async () => {
+    const wasReady = state.status && state.status.models_ready;
+    await refreshStatus();
+    let again = state.status.models_job && ["queued", "running"].includes(state.status.models_job.state);
+    if (state.view.kind === "session") {
+      state.detail = await api("/sessions/" + encodeURIComponent(state.view.id));
+      if (state.detail.status === "working") again = true;
+      renderSession();
+      refreshSessions();
+    } else if (!wasReady && state.status.models_ready || again) {
+      if (state.view.kind === "new") captureDraft();
+      render();
+    }
+    if (again) poll();
+  }, 1500);
+}
+
+$("#newBtn").onclick = () => {
+  state.view = { kind: "new" };
+  refreshSessions();
+  if (!state.browse) loadBrowse(null); else renderNew();
+};
+
+(async () => {
+  try {
+    await refreshStatus();
+    await refreshSessions();
+    render();
+    if (state.status.models_job && ["queued", "running"].includes(state.status.models_job.state)) poll();
+  } catch (err) {
+    $("#main").innerHTML = `<div class="banner bad">${esc(err.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

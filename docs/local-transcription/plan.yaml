@@ -24,9 +24,13 @@ decisions:
   - id: D6
     choice: Models downloaded by `chronicle init` in Python with pinned SHA-256 and safe extraction; ffmpeg bundled via imageio-ffmpeg.
     reason: Same setup on macOS and Windows without bash, curl or a separate ffmpeg install.
+  - id: D7
+    choice: Local browser app (`chronicle ui`) on a stdlib HTTP server bound to 127.0.0.1 with a per-launch token; plain HTML/JS, no build step or extra dependencies; double-click launchers for Mac and Windows.
+    reason: Wyatt asked for a simpler interface to pick files or folders and name speakers; a browser page works the same on both systems.
 tasks:
   - impl-transcribe-pipeline: complete
   - impl-cli-commands: complete
   - docs-setup-mac-windows: complete
   - test-no-model-suite: complete
   - test-real-models-smoke: complete (30 s two-person clip, single file and two-file session)
+  - impl-local-app: complete (file browser, one interview per file or one conversation, play-to-name speakers, move passages)

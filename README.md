@@ -14,10 +14,21 @@ We moved to Memphis the summer I turned nine.
 
 ## Quick start
 
-macOS or Linux (Windows steps are in [docs/setup.md](docs/setup.md)):
+1. Install [uv](https://docs.astral.sh/uv/) once and download this repository (steps for each
+   system are in [docs/setup.md](docs/setup.md)).
+2. Double-click **`Chronicle.command`** on a Mac or **`Chronicle.bat`** on Windows. (Or run
+   `uv run chronicle ui`.) Chronicle opens in your browser.
+3. The first time, press **Download models** (about 530 MB, once).
+4. Press **New interview**, browse to a recording or a folder of recordings, say how many people
+   are talking, and press **Transcribe**.
+5. When it finishes, press ▶ next to each voice to hear it and type who it is. Click any time in
+   the transcript to listen from there, or move a passage to someone else.
+
+The page runs only on your computer. Recordings are read where they are, not copied or uploaded.
+
+### From the command line
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh   # once
 ./bin/bootstrap                                    # install + download models (about 530 MB)
 
 uv run chronicle new grandma-2026-12-20 --audio ~/Downloads/grandma.m4a --participants "Grandma,Wyatt"
@@ -39,6 +50,7 @@ speaker when told how many people were talking. Details in [docs/tool-choice.md]
 ## Docs
 
 - [docs/setup.md](docs/setup.md): install on macOS, Windows or Linux, and recording tips
+- [docs/app.md](docs/app.md): the browser app, and how it keeps your files private
 - [docs/cli.md](docs/cli.md): every command and option
 - [docs/artifacts.md](docs/artifacts.md): `session.yaml` and `transcript.json` fields
 - [docs/architecture.md](docs/architecture.md): pipeline and code layout

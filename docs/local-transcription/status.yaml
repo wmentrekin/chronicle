@@ -5,11 +5,11 @@ stage: verification
 branching:
   branch_name: claude/local-transcription-y9xrcu
 summary:
-  current_focus: Draft PR open for Wyatt's review.
-  last_completed: 32 unit/CLI tests pass without models; model test passes with real models.
+  current_focus: Added the local browser app (chronicle ui) Wyatt asked for; draft PR open for review.
+  last_completed: 42 tests pass without models; app checked end to end with real models and a scripted browser.
   current_blocker: ""
 open_questions:
-  - Keep the session-folder flow, or also add a one-shot `chronicle transcribe-file <audio>`?
+  - App picks (browser page, files read in place, one interview per file unless ticked, play-to-name) are my defaults; Wyatt may change them.
   - Not verified on a real Mac or Windows machine yet.
 pr:
   status: draft

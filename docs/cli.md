@@ -12,6 +12,7 @@ activated environment.
 | `chronicle transcribe <session_id>` | Find who spoke when and transcribe each turn. Writes `outputs/<session_id>/transcript/transcript.json` and `.md`, plus a run record in `outputs/<session_id>/runs/`. |
 | `chronicle speakers <session_id>` | List the speakers found, with talk time and their first words, to tell who is who. |
 | `chronicle speakers <session_id> --rename "Speaker 1=Grandma" [--rename ...]` | Rename speakers in the transcript without transcribing again. A current name also works as the key. |
+| `chronicle ui [--port 8765] [--no-browser]` | Open the browser app (see [app.md](app.md)). It runs only on this computer. |
 | `chronicle version` | Print the version. |
 
 ## `transcribe` options

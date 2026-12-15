@@ -204,5 +204,16 @@ def speakers(
     console.print('Rename with: chronicle speakers ' + session_id + ' --rename "Speaker 1=Grandma"')
 
 
+@app.command()
+def ui(
+    port: int = typer.Option(8765, help="Port for the local page. Another free port is used if this one is busy."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Print the link instead of opening the browser."),
+) -> None:
+    """Open the Chronicle app in your browser. It runs only on this computer."""
+    from .ui import run_ui
+
+    run_ui(port=port, open_browser=not no_browser, announce=lambda text: console.print(text, soft_wrap=True))
+
+
 def main() -> None:
     app()

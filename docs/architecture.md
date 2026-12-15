@@ -40,11 +40,15 @@ See `docs/tool-choice.md` for how this setup was chosen.
 
 ```text
 src/chronicle/
-  cli.py                  Typer commands: init, new, validate, transcribe, speakers
+  cli.py                  Typer commands: init, new, validate, transcribe, speakers, ui
   paths.py                inputs/, outputs/, models/ locations (CHRONICLE_HOME, CHRONICLE_MODELS_DIR)
   session.py              session.yaml parsing and validation
   audio.py                ffmpeg decoding (system ffmpeg or the bundled imageio-ffmpeg)
   models.py               model list, pinned checksums, download and safe extraction
+  ui/
+    server.py             local web app: stdlib HTTP server on 127.0.0.1 with a launch token
+    jobs.py               one background worker for transcriptions and the model download
+    static/index.html     the page (plain HTML, CSS and JavaScript, no build step)
   transcribe/
     segmenting.py         pure turn merging, labelling, splitting and file mapping (no models)
     engines.py            sherpa-onnx diarizer and recognizer behind two small interfaces

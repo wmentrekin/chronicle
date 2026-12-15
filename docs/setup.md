@@ -62,6 +62,16 @@ To keep them somewhere else (for example an encrypted or backed-up drive), set
 
 ## Your first interview
 
+The easy way: double-click `Chronicle.command` (Mac) or `Chronicle.bat` (Windows) in the
+repository folder. A terminal window opens, then Chronicle opens in your browser. Keep the
+terminal window open while you use it; close it (or press Ctrl+C) to quit. See
+[app.md](app.md) for a tour.
+
+On a Mac, the first double-click may say the file is from an unidentified developer. Right-click
+`Chronicle.command`, choose **Open**, then **Open** again; after that a double-click works.
+
+The command-line way:
+
 ```bash
 uv run chronicle new grandma-2026-12-20 --audio ~/Downloads/grandma.m4a --participants "Grandma,Wyatt" --date 2026-12-20
 uv run chronicle transcribe grandma-2026-12-20

@@ -115,3 +115,34 @@ def relabel(transcript: dict[str, Any], mapping: Mapping[str, str]) -> list[str]
     for segment in transcript["segments"]:
         segment["speaker"] = names[segment["speaker_label"]]
     return changes
+
+
+def reassign(transcript: dict[str, Any], segment_id: str, label: str) -> None:
+    """Move one passage to another speaker (by label) and refresh the speaker totals.
+
+    Raises ``KeyError`` when the passage or the speaker label does not exist.
+    """
+    speakers = {speaker["label"]: speaker for speaker in transcript["speakers"]}
+    if label not in speakers:
+        raise KeyError(label)
+    segment = next((s for s in transcript["segments"] if s["id"] == segment_id), None)
+    if segment is None:
+        raise KeyError(segment_id)
+    segment["speaker_label"] = label
+    segment["speaker"] = speakers[label]["name"]
+    transcript["speakers"] = speaker_summary(
+        transcript["segments"], [(s["label"], s["name"]) for s in transcript["speakers"]]
+    )
+
+
+def add_speaker(transcript: dict[str, Any], name: str = "") -> str:
+    """Add a new, empty speaker (for a voice the diarizer merged into someone else). Returns its label."""
+    taken = {speaker["label"] for speaker in transcript["speakers"]}
+    number = len(taken) + 1
+    while f"Speaker {number}" in taken:
+        number += 1
+    label = f"Speaker {number}"
+    transcript["speakers"].append(
+        {"label": label, "name": name.strip() or label, "segments": 0, "talk_sec": 0.0}
+    )
+    return label

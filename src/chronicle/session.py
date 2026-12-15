@@ -267,6 +267,7 @@ def write_new_session(
     *,
     participants: Optional[list[str]] = None,
     interview_date: Optional[str] = None,
+    speakers: Optional[int] = None,
 ) -> Path:
     """Write a starter session.yaml. Returns its path."""
     import yaml
@@ -279,6 +280,8 @@ def write_new_session(
         "participants": participants or [],
         "language": "en",
     }
+    if speakers:
+        payload["speakers"] = speakers
     manifest_path = paths.session_manifest_path(session_id)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True), encoding="utf-8")
