@@ -1,0 +1,15 @@
+# $work scratch artifact: delete this folder before merging.
+artifact: status
+feature: local-transcription
+stage: verification
+branching:
+  branch_name: claude/local-transcription-y9xrcu
+summary:
+  current_focus: Added the local browser app (chronicle ui) Wyatt asked for; draft PR open for review.
+  last_completed: 42 tests pass without models; app checked end to end with real models and a scripted browser.
+  current_blocker: ""
+open_questions:
+  - App picks (browser page, files read in place, one interview per file unless ticked, play-to-name) are my defaults; Wyatt may change them.
+  - Not verified on a real Mac or Windows machine yet.
+pr:
+  status: draft

@@ -1,78 +1,35 @@
 #!/usr/bin/env bash
-
+# Set up Chronicle on macOS or Linux: install dependencies with uv, then download the models.
+# Windows users: see docs/setup.md (two PowerShell commands do the same thing).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-INSTALL_LINK=0
-SKIP_MODEL_DOWNLOAD=1
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --install-link)
-      INSTALL_LINK=1
-      shift
-      ;;
-    --skip-model-download)
-      SKIP_MODEL_DOWNLOAD=1
-      shift
-      ;;
+SKIP_MODELS=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-models) SKIP_MODELS=1 ;;
     -h|--help)
-      cat <<'EOF'
-Usage: ./bin/bootstrap [--install-link] [--skip-model-download]
-
-Bootstraps Chronicle in a fresh clone:
-  1. creates/syncs the project environment with uv
-  2. initializes the managed local Parakeet model
-  3. optionally installs a stable user-level chronicle symlink
-
-Options:
-  --install-link        Install/update ~/.local/bin/chronicle -> .venv/bin/chronicle
-  --skip-model-download Skip `chronicle init` model download
-EOF
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      exit 1
-      ;;
+      echo "Usage: ./bin/bootstrap [--skip-models]"
+      echo "  Installs Chronicle with uv and downloads the speech models (about 530 MB)."
+      exit 0 ;;
+    *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
 
 if ! command -v uv >/dev/null 2>&1; then
-  echo "Error: uv is not installed or not on PATH." >&2
-  echo "Install uv first, then rerun ./bin/bootstrap." >&2
+  echo "uv is not installed. Install it with:" >&2
+  echo "  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
   exit 1
 fi
 
-echo "==> Syncing Chronicle environment with uv"
+echo "==> Installing Chronicle"
 uv sync
 
-echo "==> Initializing Chronicle"
-if [[ "$SKIP_MODEL_DOWNLOAD" -eq 1 ]]; then
-  if [[ "$INSTALL_LINK" -eq 1 ]]; then
-    "$REPO_ROOT/.venv/bin/chronicle" init --skip-model-download --install-link
-  else
-    "$REPO_ROOT/.venv/bin/chronicle" init --skip-model-download
-  fi
-else
-  if [[ "$INSTALL_LINK" -eq 1 ]]; then
-    "$REPO_ROOT/.venv/bin/chronicle" init --install-link
-  else
-    "$REPO_ROOT/.venv/bin/chronicle" init
-  fi
+if [[ "$SKIP_MODELS" -eq 0 ]]; then
+  echo "==> Downloading speech models"
+  uv run chronicle init
 fi
 
-if command -v direnv >/dev/null 2>&1; then
-  echo "==> direnv detected"
-  echo "    Run: direnv allow"
-  echo "    After that, 'chronicle ...' will resolve automatically when you cd into this repo."
-else
-  cat <<EOF
-==> Next steps
-  Option 1: run 'source .envrc' in each new shell before using Chronicle from this repo.
-  Option 2: rerun './bin/bootstrap --install-link' to install a stable user-level chronicle command.
-  Option 3: install direnv and enable it in your shell for automatic repo-local PATH handling.
-EOF
-fi
+echo "==> Ready. Try: uv run chronicle --help"

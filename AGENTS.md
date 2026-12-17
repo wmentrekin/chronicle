@@ -9,409 +9,130 @@ before starting substantial work; invoke it with `/work`.
 
 ## Purpose
 
-This repository implements **Chronicle**, a local-first, multi-stage, agentic pipeline for transforming raw interview audio into structured, reviewable source material.
-
-Core stages:
-
-1. Transcription
-2. Diarization
-3. Speaker Identification
-4. Organization scaffold
+**Chronicle** turns recorded family interviews into private, local transcripts with correct
+speaker labels, and (next phase) topic summaries that cite back to exact transcript passages.
 
 The system is:
 
 * CLI-driven (`chronicle`)
 * file-system based (not database-first)
-* privacy-sensitive (all processing is local by default)
+* privacy-sensitive: everything runs locally; the only network use is the one-time model
+  download from the sherpa-onnx GitHub releases
 
 Agents must preserve these properties.
 
 ---
 
-## Core Architecture
+## Phases
 
-Chronicle is built around **strict stage boundaries + filesystem contracts**.
-
-### Inputs (source of truth)
-
-```
-inputs/
-  global/
-    participants.yaml
-  sessions/
-    <session_id>/
-      audio/
-      session.yaml
-      context.md
-```
-
-### Outputs (derived artifacts)
-
-```
-outputs/
-  <session_id>/
-    stage1/
-    stage2/
-    stage3/
-    stage4/
-    runs/
-```
-
-These directories are:
-
-* **stateful**
-* **incrementally built**
-* **not committed to git**
-
-Agents must treat:
-
-* `inputs/` as immutable source
-* `outputs/` as deterministic derivations
-
-Never mix responsibilities between them.
+1. **Transcription with speaker labels** (implemented): `chronicle transcribe`, using
+   sherpa-onnx speaker diarization (pyannote segmentation 3.0 + TitaNet small) and NVIDIA
+   Parakeet TDT 0.6B v2 int8, all on CPU. See `docs/tool-choice.md` for why.
+2. **Topic summaries with citations** (not started): reads `transcript.json` only, cites
+   passages as `<session_id>#<segment id>`.
 
 ---
 
-## Key Architectural Rules
+## Filesystem Contract
 
-### 1. Stage Isolation (Critical)
-
-Each stage must:
-
-* only depend on:
-
-  * `inputs/`
-  * prior stage outputs
-* produce:
-
-  * clearly scoped artifacts in its own stage directory
-
-No stage should:
-
-* reach forward to later stages
-* re-implement logic from earlier stages
-* mutate previous stage outputs
-
----
-
-### 2. Deterministic Outputs
-
-Given the same:
-
-* inputs
-* config
-* model versions
-
-Outputs should be reproducible.
-
-Avoid:
-
-* hidden randomness
-* implicit global state
-* non-versioned transformations
-
----
-
-### 3. Local-First Constraint
-
-This system is designed to:
-
-* run fully offline (or close to it)
-* keep sensitive data local
-
-Agents must:
-
-* not introduce remote dependencies without explicit justification
-* not leak transcript or audio data externally
-* prefer local models (e.g. Ollama, SpeechBrain)
-
----
-
-### 4. File-System Contracts > In-Memory Assumptions
-
-All stages communicate via:
-
-* files
-* structured artifacts
-
-Do not:
-
-* rely on in-memory passing between stages
-* create hidden intermediate state
-
-If a stage needs data → it should read it from disk.
-
----
-
-## CLI Interface
-
-Primary entrypoint:
-
-```bash
-chronicle <command> <session_id>
+```
+inputs/                       source of truth, written by the user, never modified by Chronicle
+  global/participants.yaml    optional
+  sessions/<session_id>/
+    session.yaml
+    audio/
+    context.md                optional
+outputs/<session_id>/         derived, rebuildable
+  transcript/transcript.json  machine source of truth (schema_version 1)
+  transcript/transcript.md    human view
+  runs/                       one JSON record per run
+models/                       downloaded models
 ```
 
-Key commands:
+`inputs/`, `outputs/` and `models/` are gitignored. `CHRONICLE_HOME` relocates all three;
+`CHRONICLE_MODELS_DIR` relocates models only. Field definitions live in `docs/artifacts.md`.
+
+---
+
+## Key Rules
+
+1. **Phase isolation.** A phase reads only `inputs/` and earlier phases' output files, writes
+   only its own folder under `outputs/<session_id>/`, and never edits earlier outputs (the one
+   exception is `chronicle speakers --rename`, which only changes display names).
+2. **Deterministic outputs.** No wall-clock times or randomness inside `transcript.json`; run
+   details go in `runs/`.
+3. **Stable citations.** Segment ids (`S0001`...) are gap-free and time-ordered. Do not change
+   the id format or the meaning of `start`/`end`/`source_*` without bumping `schema_version`.
+4. **Local-first.** No new network calls, hosted APIs or telemetry without explicit approval.
+   Model downloads must stay pinned by SHA-256.
+5. **Tests without models.** Logic that does not need a model belongs in pure modules
+   (`transcribe/segmenting.py`, `artifacts.py`) and is unit-tested. Model-backed checks go in
+   `tests/test_with_models.py`, which skips when models are absent.
+
+---
+
+## CLI
 
 ```bash
 chronicle init
+chronicle new <session_id> --audio FILE [--participants "A,B"]
 chronicle validate <session_id>
-chronicle transcribe <session_id>
-chronicle diarize <session_id>
-chronicle identify <session_id>
-chronicle organize <session_id>
-chronicle run <session_id>
+chronicle transcribe <session_id> [--speakers N] [--names "A,B"]
+chronicle speakers <session_id> [--rename "Speaker 1=Name"]
 ```
 
-Agents must:
-
-* maintain CLI stability
-* not introduce breaking changes without coordination
-* ensure new features integrate cleanly into this flow
+Keep the CLI stable; document any change in `docs/cli.md`.
 
 ---
 
-## Skills and Workflow
+## Dependencies
 
-### When to Use Planning Skills
-
-Use:
-
-* `plan-manage`
-* `plan-design`
-* `plan-review`
-
-When:
-
-* introducing new stages
-* modifying stage contracts
-* changing file formats
-* adding new model backends
-* altering CLI behavior
-
-Planning output → `docs/plans/`
+Defined in `pyproject.toml`, locked in `uv.lock`. Python 3.10 to 3.13. Base install is
+sherpa-onnx, numpy, PyYAML, rich, typer and imageio-ffmpeg (bundled ffmpeg for Windows/macOS).
+No PyTorch. Keep the base install light and cross-platform (macOS, Windows, Linux).
 
 ---
 
-### When to Use Implementation Skills
-
-Use:
-
-* `implement-manage`
-* `implement-develop`
-* `implement-review`
-* `implement-test`
-
-When:
-
-* implementing scoped features
-* fixing bugs
-* adding backend options
-* improving performance
-
----
-
-## Subagent Strategy
-
-* Manager agent stays high-level
-* Dev agents operate per-stage or per-feature
-* Review agents enforce:
-
-  * correctness
-  * stage isolation
-  * CLI consistency
-* Test agents validate:
-
-  * file outputs
-  * stage transitions
-  * CLI execution
-
-Escalate uncertainties instead of guessing:
-
-* file formats
-* naming conventions
-* stage contracts
-
----
-
-## Repository-Specific Expectations
-
-### Stage 1 (Transcription)
-
-* Input: audio files
-* Output: unified transcript artifact
-* Must support multiple backends (e.g. faster-whisper, parakeet)
-
-### Stage 2 (Diarization)
-
-* Input: Stage 1 transcript + audio
-* Output: speaker-segmented structure
-* Default: SpeechBrain
-* Optional: Pyannote (benchmarking)
-
-### Stage 3 (Speaker Identification)
-
-* Input: Stage 2 + participants.yaml + context
-* Output: mapped speaker identities
-* Modes:
-
-  * `llm`
-  * `manual`
-  * `align-only`
-
-### Stage 4 (Organization)
-
-* Input: identified transcript
-* Output: structured narrative scaffold
-
-Agents must not blur these responsibilities.
-
----
-
-## Testing Strategy
-
-Prefer lowest-cost validation first:
-
-1. CLI execution
-2. File output validation
-3. Stage-to-stage compatibility
-4. Backend-specific validation
-5. End-to-end run
-
-Examples:
+## Testing
 
 ```bash
-chronicle validate <session_id>
-chronicle run <session_id>
+uv run pytest                     # no models needed
+CHRONICLE_MODELS_DIR=models CHRONICLE_TEST_AUDIO=clip.wav uv run pytest -m models
 ```
 
-Avoid:
-
-* unnecessary full pipeline runs
-* reprocessing large audio unless required
+Prefer the cheapest check first: unit tests, then CLI runs on a short clip. Avoid reprocessing
+long audio unless the change needs it.
 
 ---
 
-## Model and Dependency Constraints
+## Data and Privacy
 
-Defined in `pyproject.toml`.
+This repo handles personal family history.
 
-Important:
-
-* Python 3.11 only
-* optional dependency groups per stage
-
-Agents must:
-
-* not break optional backend modularity
-* not introduce heavy deps into base install
-* keep stage dependencies isolated when possible
+* Never commit anything under `inputs/`, `outputs/` or `models/`, or any real interview audio.
+* Do not log transcript text or send it anywhere.
+* Use `examples/` only for public-safe scaffolding and public-domain or permissively licensed samples.
 
 ---
 
-## Data and Privacy Rules
+## Docs
 
-This repo handles:
-
-* personal interviews
-* potentially sensitive family history
-
-Rules:
-
-* never expose raw data externally
-* avoid logging sensitive content
-* do not commit anything under:
-
-  * `inputs/`
-  * `outputs/`
-  * `models/`
-
-Use:
-
-* `examples/inputs/` for public-safe scaffolding
+Update when changing file formats, CLI commands, model choices or setup:
+`README.md`, `docs/setup.md`, `docs/cli.md`, `docs/artifacts.md`, `docs/architecture.md`.
 
 ---
 
-## Task Naming and Tracking
+## Escalate Instead of Guessing
 
-Format:
-
-```
-<phase>-<area>-<short-name>
-```
-
-Examples:
-
-* `plan-stage3-llm-alignment`
-* `impl-stage2-speechbrain-tuning`
-* `impl-cli-run-improvements`
-
-Statuses:
-
-* `todo`
-* `in_progress`
-* `in_review`
-* `in_testing`
-* `blocked`
-* `complete`
-
-Persist in:
-
-* plan docs
-* or `docs/plans/TASKS.md`
-
----
-
-## Documentation Rules
-
-Update docs when changing:
-
-* stage contracts
-* file formats
-* CLI commands
-* backend behavior
-* model assumptions
-
-Key locations:
-
-* `README.md`
-* `docs/`
-* `examples/inputs/`
-
----
-
-## Escalation Rules
-
-Escalate when:
-
-* stage boundaries are unclear
-* output formats are ambiguous
-* model choice impacts UX or cost
-* privacy implications exist
-* large audio reprocessing is required
-
-Do not assume:
-
-* speaker identity logic
-* diarization correctness thresholds
-* transcript formatting standards
+* changes to the transcript schema or citation format
+* model changes that affect accuracy, speed, licence or download size
+* anything with privacy implications
 
 ---
 
 ## Definition of Done
 
-A task is complete when:
-
-* CLI command works
-* outputs are correct and placed properly
-* stage contracts are preserved
-* review issues resolved
-* validation passes
-* docs updated if needed
-
----
-
-## Key Rule
-
-> Chronicle is a deterministic, stage-based, local-first pipeline.
-> Preserve stage isolation and file-based contracts above all else.
+* CLI command works and outputs land in the right place
+* file contracts preserved (or `schema_version` bumped and docs updated)
+* `uv run pytest` passes
+* docs updated

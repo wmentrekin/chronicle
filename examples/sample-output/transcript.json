@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "kind": "chronicle.transcript",
+  "session_id": "sample-call",
+  "title": "Sample: two people on a phone call",
+  "interview_date": null,
+  "duration_sec": 30.0,
+  "citation_format": "<session_id>#<segment id>",
+  "source_audio": [
+    {
+      "path": "audio/sample_2speakers.wav",
+      "offset_sec": 0.0,
+      "duration_sec": 30.0
+    }
+  ],
+  "speakers": [
+    {
+      "label": "Speaker 1",
+      "name": "Diane",
+      "segments": 5,
+      "talk_sec": 12.39
+    },
+    {
+      "label": "Speaker 2",
+      "name": "Sheila",
+      "segments": 4,
+      "talk_sec": 12.61
+    }
+  ],
+  "segments": [
+    {
+      "id": "S0001",
+      "turn": 1,
+      "speaker_label": "Speaker 1",
+      "speaker": "Diane",
+      "start": 6.73,
+      "end": 7.61,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 6.73,
+      "source_end": 7.61,
+      "text": "Hello?"
+    },
+    {
+      "id": "S0002",
+      "turn": 2,
+      "speaker_label": "Speaker 2",
+      "speaker": "Sheila",
+      "start": 7.61,
+      "end": 8.32,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 7.61,
+      "source_end": 8.32,
+      "text": "Hello?"
+    },
+    {
+      "id": "S0003",
+      "turn": 3,
+      "speaker_label": "Speaker 1",
+      "speaker": "Diane",
+      "start": 8.32,
+      "end": 9.94,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 8.32,
+      "source_end": 9.94,
+      "text": "Oh, hello, I didn't know you were there."
+    },
+    {
+      "id": "S0004",
+      "turn": 4,
+      "speaker_label": "Speaker 2",
+      "speaker": "Sheila",
+      "start": 9.94,
+      "end": 10.98,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 9.94,
+      "source_end": 10.98,
+      "text": "Neither does I."
+    },
+    {
+      "id": "S0005",
+      "turn": 5,
+      "speaker_label": "Speaker 1",
+      "speaker": "Diane",
+      "start": 10.46,
+      "end": 14.75,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 10.46,
+      "source_end": 14.75,
+      "text": "Okay, I thought you know I heard a beep. This is Diane in New Jersey."
+    },
+    {
+      "id": "S0006",
+      "turn": 6,
+      "speaker_label": "Speaker 2",
+      "speaker": "Sheila",
+      "start": 14.31,
+      "end": 18.44,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 14.31,
+      "source_end": 18.44,
+      "text": "And I'm Sheila M. Texas, originally from Chicago."
+    },
+    {
+      "id": "S0007",
+      "turn": 7,
+      "speaker_label": "Speaker 1",
+      "speaker": "Diane",
+      "start": 18.02,
+      "end": 21.51,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 18.02,
+      "source_end": 21.51,
+      "text": "Oh, I'm originally from Chicago also. I'm in New Jersey now though."
+    },
+    {
+      "id": "S0008",
+      "turn": 8,
+      "speaker_label": "Speaker 2",
+      "speaker": "Sheila",
+      "start": 21.77,
+      "end": 28.5,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 21.77,
+      "source_end": 28.5,
+      "text": "Well, there isn't that much difference. At least, um, you know, they all call me a Yankee down here, so what kind of thing?"
+    },
+    {
+      "id": "S0009",
+      "turn": 9,
+      "speaker_label": "Speaker 1",
+      "speaker": "Diane",
+      "start": 27.86,
+      "end": 29.97,
+      "source_audio": "audio/sample_2speakers.wav",
+      "source_start": 27.86,
+      "source_end": 29.97,
+      "text": "Oh, I don't hear that in New Jersey now."
+    }
+  ],
+  "models": {
+    "engine": "sherpa-onnx",
+    "engine_version": "2.0.4",
+    "segmentation": "sherpa-onnx-pyannote-segmentation-3-0.tar.bz2",
+    "embedding": "nemo_en_titanet_small.onnx",
+    "asr": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
+  },
+  "settings": {
+    "speakers": 2,
+    "speaker_count_source": "given",
+    "threshold": null,
+    "max_segment_sec": 60.0,
+    "turn_merge_gap_sec": 1.0
+  }
+}

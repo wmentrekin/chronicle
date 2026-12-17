@@ -1,42 +1,23 @@
+# Optional list of people across all your interviews. If this file exists,
+# `chronicle validate` warns when a session names someone who is not here
+# (handy for catching typos like "Grandma Jo" vs "Grandma Joe").
 participants:
   - canonical_name: Interviewer Example
     short_name: Interviewer
-    roles:
-      - interviewer
-    living: true
-    voice_references:
-      - inputs/global/voice/interviewer-example-intro.wav
-    notes: Example interviewer scaffold entry.
+    roles: [interviewer]
+    notes: Example interviewer entry.
 
   - canonical_name: Primary Narrator Example
     short_name: Narrator
-    roles:
-      - interviewee
-    living: true
-    voice_references:
-      - inputs/global/voice/primary-narrator-example-1.wav
-      - inputs/global/voice/primary-narrator-example-2.wav
-    notes: Example interviewee scaffold entry.
-
-  - canonical_name: Secondary Narrator Example
-    short_name: Secondary Narrator
-    roles:
-      - interviewee
-    living: true
-    voice_references:
-      - inputs/global/voice/secondary-narrator-example.wav
-    notes: Optional second speaker scaffold entry.
+    roles: [interviewee]
+    notes: Example interviewee entry.
 
   - canonical_name: Parent Example
-    short_name: Parent Example
-    roles:
-      - family_reference
+    roles: [family_reference]
     living: false
-    notes: Example related person who may be mentioned in the interview.
+    notes: Someone who may be talked about but does not speak.
 
   - canonical_name: Grandparent Example
-    short_name: Grandparent Example
-    roles:
-      - family_reference
+    roles: [family_reference]
     living: false
-    notes: Example older-generation person who may be mentioned in the interview.
+    notes: Someone who may be talked about but does not speak.

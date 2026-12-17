@@ -1,23 +1,23 @@
+# One interview. Only session_id, title and audio_files are required.
 session_id: example-session
 title: Example oral-history interview
-interview_date: null
-audio_files:
+interview_date: 2026-12-20          # optional, YYYY-MM-DD
+audio_files:                        # one or more parts, paths relative to this folder
   - audio/example_interview_part1.m4a
-participants:
+participants:                       # everyone who talks; the count tells Chronicle how many voices to expect
+  - Primary Narrator Example
   - Interviewer Example
+# speakers: 2                       # optional: set the count directly instead of listing participants
+# speaker_names:                    # optional: names in the order people first speak
+#   - Interviewer Example           #   (usually easier to rename afterwards with `chronicle speakers`)
+#   - Primary Narrator Example
+primary_interviewees:               # optional, for later topic summaries
   - Primary Narrator Example
-  - Secondary Narrator Example
-primary_interviewees:
-  - Primary Narrator Example
-  - Secondary Narrator Example
-people_likely_discussed:
+people_likely_discussed:            # optional, for later topic summaries
   - Parent Example
   - Grandparent Example
-context_doc: context.md
-language: en
-notes: >
-  Example scaffold manifest for a multi-speaker oral-history session.
-stage1_model_preference: parakeet
+context_doc: context.md             # optional background notes
+language: en                        # the current speech model is English-only
+notes: Example scaffold for a two-person oral-history session.
 tags:
   - example
-  - oral-history
